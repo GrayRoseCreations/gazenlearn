@@ -1,0 +1,2302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>GazeNLearn — Eye-Gaze Picture & Voice Quiz</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-hover: #334155;
+    --border: #475569;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0284c7;
+    --success: #22c55e;
+    --success-bg: #14532d;
+    --error: #ef4444;
+    --error-bg: #7f1d1d;
+    --warning: #f59e0b;
+  }
+
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    height: 100vh;
+    width: 100vw;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Top Bar */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 24px;
+    background-color: #0b1120;
+    border-bottom: 2px solid var(--border);
+    height: 64px;
+    flex-shrink: 0;
+  }
+
+  .brand {
+    font-size: 1.35rem;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .top-controls {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .pill-badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 5px 14px;
+    border-radius: 999px;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .media-fallback {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 90px;
+    min-height: 68px;
+    padding: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--text-muted);
+    text-align: center;
+    font-size: 0.85rem;
+  }
+
+  .video-choice-card > .media-fallback {
+    width: 240px;
+    height: 135px;
+  }
+
+  /* Gaze-safe Caregiver Hold Button */
+  #btn-caregiver {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 9px 16px;
+    font-size: 0.95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+
+  #btn-caregiver:hover {
+    border-color: var(--accent);
+  }
+
+  #caregiver-hold-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    background: rgba(56, 189, 248, 0.35);
+    pointer-events: none;
+  }
+
+  /* Main Quiz Stage */
+  #quiz-stage {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    padding: 18px 28px 24px 28px;
+    gap: 18px;
+    height: calc(100vh - 64px);
+  }
+
+  /* Question Banner */
+  .question-banner {
+    background: var(--surface);
+    border: 3px solid var(--accent);
+    border-radius: 20px;
+    padding: 14px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    min-height: 118px;
+    max-height: 165px;
+    flex-shrink: 0;
+    box-shadow: 0 10px 25px rgba(0, 0, 0, 0.4);
+  }
+
+  #question-image {
+    height: 125px;
+    width: 125px;
+    object-fit: contain;
+    background: #0f172a;
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    padding: 6px;
+    flex-shrink: 0;
+    display: none;
+  }
+
+  #question-image.visible {
+    display: block;
+  }
+
+  .question-text {
+    font-size: clamp(1.5rem, 2.8vw, 2.35rem);
+    font-weight: 800;
+    line-height: 1.2;
+    flex: 1;
+    text-align: center;
+  }
+
+  /* Gaze Buttons */
+  .gaze-btn {
+    position: relative;
+    overflow: hidden;
+    background: var(--surface);
+    color: var(--text);
+    border: 4px solid var(--border);
+    border-radius: 22px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    transition: transform 0.15s ease, border-color 0.2s ease, background-color 0.2s ease;
+  }
+
+  .gaze-btn:hover, .gaze-btn.gaze-active {
+    border-color: var(--accent);
+    background: var(--surface-hover);
+    transform: scale(1.012);
+  }
+
+  .dwell-fill {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 10px;
+    width: 0%;
+    background: var(--accent);
+    pointer-events: none;
+  }
+
+  #btn-speak-question {
+    width: 124px;
+    height: 98px;
+    flex-shrink: 0;
+    font-size: 1.05rem;
+    font-weight: 700;
+    gap: 4px;
+  }
+
+  #btn-speak-question span.icon {
+    font-size: 1.9rem;
+  }
+
+  /* Answer Grid */
+  #answers-grid {
+    flex: 1;
+    display: grid;
+    gap: 24px;
+    width: 100%;
+    min-height: 0;
+  }
+
+  .grid-2 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr;
+  }
+
+  .grid-3, .grid-4 {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr;
+  }
+
+  .answer-card {
+    padding: 16px 20px;
+    gap: 10px;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+    min-height: 0;
+  }
+
+  .answer-card img.answer-pic {
+    max-height: 62%;
+    max-width: 82%;
+    object-fit: contain;
+    border-radius: 14px;
+    background: #0f172a;
+    padding: 8px;
+    border: 2px solid rgba(255, 255, 255, 0.12);
+    pointer-events: none;
+  }
+
+  .answer-card.image-only img.answer-pic {
+    max-height: 82%;
+    max-width: 88%;
+  }
+
+  .answer-card .answer-label {
+    font-size: clamp(1.35rem, 2.3vw, 2.05rem);
+    font-weight: 800;
+    line-height: 1.15;
+    pointer-events: none;
+  }
+
+  .answer-card.no-image .answer-label {
+    font-size: clamp(1.6rem, 2.8vw, 2.4rem);
+  }
+
+  .answer-card.correct {
+    background: var(--success-bg) !important;
+    border-color: var(--success) !important;
+    color: #ffffff !important;
+  }
+
+  .answer-card.wrong {
+    background: var(--error-bg) !important;
+    border-color: var(--error) !important;
+    opacity: 0.52;
+  }
+
+  /* Overlays: Video Choice, Video Player, Caregiver Settings */
+  .overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(11, 17, 32, 0.97);
+    z-index: 100;
+    display: none;
+    flex-direction: column;
+    padding: 28px;
+  }
+
+  .overlay.active {
+    display: flex;
+  }
+
+  /* Video Choice Stage */
+  #video-choice-header {
+    text-align: center;
+    font-size: 2.1rem;
+    font-weight: 800;
+    color: var(--success);
+    margin-bottom: 22px;
+  }
+
+  #video-choice-grid {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+    gap: 26px;
+    overflow-y: auto;
+    padding: 8px;
+  }
+
+  .video-choice-card {
+    min-height: 220px;
+    padding: 22px;
+    gap: 14px;
+  }
+
+  .video-choice-card img {
+    width: 240px;
+    height: 135px;
+    object-fit: cover;
+    border-radius: 12px;
+    border: 2px solid var(--border);
+  }
+
+  .video-choice-title {
+    font-size: 1.45rem;
+    font-weight: 800;
+  }
+
+  /* Video Player Stage */
+  #video-player-overlay {
+    padding: 0;
+    background: #000000;
+  }
+
+  #player-topbar {
+    height: 74px;
+    background: #0f172a;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 28px;
+    flex-shrink: 0;
+  }
+
+  #timer-display {
+    font-size: 1.45rem;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  #btn-skip-video {
+    width: 220px;
+    height: 54px;
+    font-size: 1.15rem;
+    font-weight: 800;
+    border-width: 3px;
+    border-radius: 14px;
+  }
+
+  #yt-player-wrapper {
+    flex: 1;
+    width: 100%;
+    height: calc(100vh - 74px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #yt-player-frame {
+    width: 100%;
+    height: 100%;
+    border: none;
+  }
+
+  /* Caregiver Dashboard (Mouse / Touch Optimized) */
+  #caregiver-overlay {
+    overflow-y: auto;
+    z-index: 200;
+    background: var(--bg);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+
+  .cg-container {
+    max-width: 1120px;
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+    padding-bottom: 60px;
+  }
+
+  .cg-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--border);
+    padding-bottom: 14px;
+  }
+
+  .cg-header h1 {
+    margin: 0;
+    font-size: 1.7rem;
+    color: var(--accent);
+  }
+
+  .cg-tabs {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .cg-tab {
+    background: var(--surface);
+    color: var(--text);
+    border: 2px solid var(--border);
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-size: 0.98rem;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .cg-tab.active {
+    background: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+
+  .cg-panel {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 22px;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .cg-panel.active {
+    display: flex;
+  }
+
+  .form-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+  }
+
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .form-group.full {
+    grid-column: 1 / -1;
+  }
+
+  label {
+    font-weight: 700;
+    font-size: 0.92rem;
+    color: var(--text-muted);
+  }
+
+  input[type="text"], input[type="number"], select {
+    background: #0f172a;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 0.98rem;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #0f172a;
+    border: none;
+    border-radius: 10px;
+    padding: 11px 20px;
+    font-size: 0.98rem;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
+  .btn-primary:hover {
+    background: #7dd3fc;
+  }
+
+  .btn-danger {
+    background: var(--error);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .btn-secondary {
+    background: #334155;
+    color: white;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-weight: 700;
+    cursor: pointer;
+    font-size: 0.92rem;
+  }
+
+  .btn-secondary:hover {
+    background: #475569;
+  }
+
+  /* Image Picker Row inside Caregiver Form */
+  .media-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px;
+  }
+
+  .media-thumb {
+    width: 64px;
+    height: 64px;
+    border-radius: 8px;
+    object-fit: contain;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .answer-row-card {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+  }
+
+  .answer-row-card input[type="radio"] {
+    width: 22px;
+    height: 22px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .answer-row-card input[type="text"] {
+    flex: 1;
+    background: #1e293b;
+  }
+
+  /* Online Image Search Modal */
+  #image-search-modal {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.88);
+    z-index: 300;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+
+  #image-search-modal.active {
+    display: flex;
+  }
+
+  .img-modal-box {
+    background: var(--surface);
+    border: 2px solid var(--accent);
+    border-radius: 18px;
+    width: 100%;
+    max-width: 920px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    padding: 22px;
+    gap: 16px;
+  }
+
+  .img-search-bar {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .img-search-bar input {
+    flex: 1;
+    min-width: 220px;
+  }
+
+  .color-swatches {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .swatch-btn {
+    border: 2px solid white;
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-weight: 800;
+    cursor: pointer;
+    font-size: 0.85rem;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+    color: white;
+  }
+
+  #img-results-grid {
+    flex: 1;
+    overflow-y: auto;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 14px;
+    padding: 6px;
+    background: #0f172a;
+    border-radius: 12px;
+    border: 1px solid var(--border);
+    min-height: 240px;
+  }
+
+  .img-result-item {
+    background: #1e293b;
+    border: 2px solid var(--border);
+    border-radius: 12px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+
+  .img-result-item:hover {
+    border-color: var(--accent);
+    transform: scale(1.03);
+  }
+
+  .img-result-item img {
+    width: 110px;
+    height: 110px;
+    object-fit: contain;
+    background: #0f172a;
+    border-radius: 8px;
+    padding: 4px;
+  }
+
+  .img-result-item span {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    text-align: center;
+    line-height: 1.2;
+    max-height: 2.4em;
+    overflow: hidden;
+  }
+
+  .item-list {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .item-card {
+    background: #0f172a;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .item-info h4 {
+    margin: 0 0 6px 0;
+    font-size: 1.08rem;
+  }
+
+  .item-info p {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--text-muted);
+  }
+</style>
+</head>
+<body>
+
+  <!-- TOP NAVIGATION BAR -->
+  <header>
+    <div class="brand">
+      <span>👁️ GazeNLearn</span>
+      <span class="pill-badge" id="progress-badge">Question 1 of 1</span>
+    </div>
+    <div class="top-controls">
+      <span class="pill-badge" id="mode-badge">Reward: Direct Video</span>
+      <button id="btn-download-app" class="btn-secondary" onclick="downloadStandaloneHtml()">⬇️ Download App</button>
+      <button id="btn-caregiver" title="Press and hold for 2 seconds to open Caregiver Settings">
+        <div id="caregiver-hold-bar"></div>
+        ⚙️ Caregiver Setup (Hold 2s)
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN EYE-GAZE QUIZ STAGE -->
+  <main id="quiz-stage">
+    <div class="question-banner">
+      <img id="question-image" src="" alt="Question visual cue" />
+      <div class="question-text" id="question-display">Loading question...</div>
+      <button class="gaze-btn" id="btn-speak-question" data-gaze="true" onclick="speakCurrentQuestion()">
+        <span class="icon">🔊</span>
+        <span>Read Again</span>
+        <div class="dwell-fill"></div>
+      </button>
+    </div>
+
+    <div id="answers-grid" class="grid-2">
+      <!-- Dynamic gaze answer buttons injected here -->
+    </div>
+  </main>
+
+  <!-- OVERLAY 1: USER CHOICE VIDEO BANK -->
+  <div id="video-choice-overlay" class="overlay">
+    <div id="video-choice-header">🎉 Great Job! Look at a video to watch it:</div>
+    <div id="video-choice-grid"></div>
+  </div>
+
+  <!-- OVERLAY 2: YOUTUBE REWARD PLAYER -->
+  <div id="video-player-overlay" class="overlay">
+    <div id="player-topbar">
+      <div id="timer-display">Reward Time Remaining: 30s</div>
+      <button class="gaze-btn" id="btn-skip-video" data-gaze="true" onclick="finishVideoReward()">
+        <span>Next Question ➡️</span>
+        <div class="dwell-fill"></div>
+      </button>
+    </div>
+    <div id="yt-player-wrapper">
+      <div id="yt-player"></div>
+    </div>
+  </div>
+
+  <!-- OVERLAY 3: CAREGIVER / SETUP DASHBOARD -->
+  <div id="caregiver-overlay" class="overlay">
+    <div class="cg-container">
+      <div class="cg-header">
+        <h1>⚙️ Caregiver Setup & Picture Question Bank</h1>
+        <button class="btn-primary" onclick="closeCaregiver()">✅ Done & Return to Quiz</button>
+      </div>
+
+      <div class="cg-tabs">
+        <button class="cg-tab active" onclick="switchTab('tab-questions', this)">1. Questions & Pictures</button>
+        <button class="cg-tab" onclick="switchTab('tab-videos', this)">2. Saved YouTube Videos</button>
+        <button class="cg-tab" onclick="switchTab('tab-settings', this)">3. Eye-Gaze, Voice & Display</button>
+        <button class="cg-tab" onclick="switchTab('tab-backup', this)">4. Backup / Restore</button>
+        <button class="cg-tab" onclick="switchTab('tab-packs', this)">5. GitHub Question Packs</button>
+      </div>
+
+      <!-- TAB 1: QUESTIONS -->
+      <div id="tab-questions" class="cg-panel active">
+        <h3 style="margin:0;">Add / Edit Question</h3>
+        <input type="hidden" id="edit-q-id" value="" />
+        <div class="form-grid">
+          <div class="form-group full">
+            <label>Question Text (Spoken aloud automatically for non-readers)</label>
+            <input type="text" id="q-text" placeholder="e.g., Which color is red?  OR  Find the dog!" />
+          </div>
+
+          <div class="form-group full">
+            <label>Optional Question Picture (Shown next to the question)</label>
+            <div class="media-row">
+              <img id="q-img-preview" class="media-thumb" src="" alt="" style="display:none;" />
+              <input type="hidden" id="q-img-url" value="" />
+              <button type="button" class="btn-secondary" onclick="openImagePicker('question', -1)">🔍 Find Free Image Online</button>
+              <button type="button" class="btn-secondary" onclick="clearQuestionImage()">✖ Clear Image</button>
+              <span id="q-img-status" style="color:var(--text-muted); font-size:0.88rem;">No picture attached</span>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label>Number of Answer Choices (2 to 4)</label>
+            <select id="q-choice-count" onchange="renderAnswerInputs()">
+              <option value="2">2 Choices (Left / Right)</option>
+              <option value="3">3 Choices (Large Grid)</option>
+              <option value="4" selected>4 Choices (2x2 Quadrants)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Direct Reward Video (Used when Reward Mode is "Direct")</label>
+            <select id="q-direct-video"></select>
+          </div>
+
+          <div class="form-group full" id="answer-inputs-container">
+            <!-- Dynamic 2-4 picture + label inputs -->
+          </div>
+        </div>
+
+        <div style="display:flex; gap:12px;">
+          <button class="btn-primary" onclick="saveQuestion()">💾 Save Question</button>
+          <button class="btn-secondary" onclick="resetQuestionForm()">Clear Form</button>
+        </div>
+
+        <hr style="border-color: var(--border); width:100%;" />
+        <h3 style="margin:0;">Saved Question Bank (<span id="q-count-label">0</span>)</h3>
+        <div class="item-list" id="question-list"></div>
+      </div>
+
+      <!-- TAB 2: VIDEOS -->
+      <div id="tab-videos" class="cg-panel">
+        <h3 style="margin:0;">Add YouTube Video to Reward Bank</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Video Label / Title (Spoken & shown on choice buttons)</label>
+            <input type="text" id="v-title" placeholder="e.g., Super Simple Songs - Vehicles" />
+          </div>
+          <div class="form-group">
+            <label>YouTube URL (Watch, Share, or Shorts link)</label>
+            <input type="text" id="v-url" placeholder="https://www.youtube.com/watch?v=..." />
+          </div>
+          <div class="form-group">
+            <label>Default Play Duration (Seconds — 0 = Full Video)</label>
+            <input type="number" id="v-duration" value="30" min="0" max="3600" />
+          </div>
+        </div>
+        <div>
+          <button class="btn-primary" onclick="addVideo()">➕ Add Video to Bank</button>
+        </div>
+
+        <hr style="border-color: var(--border); width:100%;" />
+        <h3 style="margin:0;">Saved Reward Videos (<span id="v-count-label">0</span>)</h3>
+        <div class="item-list" id="video-list"></div>
+      </div>
+
+      <!-- TAB 3: SETTINGS -->
+      <div id="tab-settings" class="cg-panel">
+        <h3 style="margin:0;">Reward, Picture & Eye-Gaze Behavior</h3>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Non-Reader Answer Card Display</label>
+            <select id="set-card-style">
+              <option value="image-and-text">Picture + Word Label (Recommended)</option>
+              <option value="image-only">Picture Only (Pure Visual — Word is spoken aloud on gaze)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Video Selection Mode</label>
+            <select id="set-reward-mode">
+              <option value="direct">Direct — Play the specific video assigned to that question</option>
+              <option value="choice">User Choice — Let the eye-gaze user pick from saved videos</option>
+              <option value="random">Random — Automatically pick a saved video at random</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Global Reward Timer Override</label>
+            <select id="set-duration-mode">
+              <option value="per-video">Use each video's saved duration</option>
+              <option value="15">Always 15 seconds</option>
+              <option value="30">Always 30 seconds</option>
+              <option value="60">Always 60 seconds</option>
+              <option value="120">Always 2 minutes</option>
+              <option value="0">Always Full Video</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Built-in Hover Dwell Selection (If not using Tobii OS dwell click)</label>
+            <select id="set-dwell-ms">
+              <option value="0">Off — Use Tobii Dynavox Computer Control Click/Dwell</option>
+              <option value="1000">1.0 Second Hover Dwell</option>
+              <option value="1500">1.5 Seconds Hover Dwell</option>
+              <option value="2000">2.0 Seconds Hover Dwell</option>
+              <option value="2500">2.5 Seconds Hover Dwell</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Text-to-Speech (Auto-Read Questions & Hover Answers)</label>
+            <select id="set-tts">
+              <option value="all">Read Question automatically + Speak Answer when gazed at</option>
+              <option value="question-only">Read Question automatically only</option>
+              <option value="off">Off (Silent)</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label>Question Order</label>
+            <select id="set-order">
+              <option value="sequential">In Order (1, 2, 3...)</option>
+              <option value="shuffle">Shuffle Questions</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="set-show-download">Show Download App button during eye-gaze sessions</label>
+            <select id="set-show-download">
+              <option value="true">Show Download App button</option>
+              <option value="false">Hide Download App button</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <button class="btn-primary" onclick="saveSettings()">💾 Save Settings</button>
+        </div>
+      </div>
+
+      <!-- TAB 4: BACKUP -->
+      <div id="tab-backup" class="cg-panel">
+        <h3 style="margin:0;">Export or Import Question & Video Bank</h3>
+        <p style="color:var(--text-muted); margin:0;">Save your picture questions and YouTube links as a file to transfer to another Tobii TD13 or keep as a backup.</p>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="exportData()">⬇️ Download Backup (.json)</button>
+          <label class="btn-secondary" style="display:inline-block; cursor:pointer;">
+            ⬆️ Import Backup (.json)
+            <input type="file" accept=".json" style="display:none;" onchange="importData(event)" />
+          </label>
+          <button class="btn-danger" onclick="resetToDefaults()">⚠️ Reset to Sample Picture Questions</button>
+        </div>
+      </div>
+
+      <!-- TAB 5: REMOTE QUESTION PACKS -->
+      <div id="tab-packs" class="cg-panel">
+        <h3 style="margin:0;">Load a Question & Video Pack from GitHub</h3>
+        <p style="color:var(--text-muted); margin:0;">Load a JSON file with <code>questions</code> and <code>videos</code> arrays. Merge adds only IDs that are not already saved; Replace swaps the question and video banks after confirmation and keeps your settings.</p>
+        <div class="form-group">
+          <label for="question-pack-url">Pack URL</label>
+          <input type="text" id="question-pack-url" value="./questions-pack.json" spellcheck="false" />
+        </div>
+        <div style="display:flex; gap:12px; flex-wrap:wrap;">
+          <button class="btn-primary" onclick="loadQuestionPack('merge')">Merge Pack</button>
+          <button class="btn-danger" onclick="loadQuestionPack('replace')">Replace Bank</button>
+          <button class="btn-secondary" onclick="reloadLatestFromGitHub()">Reload Latest From GitHub</button>
+        </div>
+        <div id="question-pack-status" role="status" aria-live="polite" style="color:var(--text-muted);"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: FREE ONLINE IMAGE SEARCH & SOLID COLOR PICKER -->
+  <div id="image-search-modal">
+    <div class="img-modal-box">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0; color:var(--accent);" id="img-modal-title">🔍 Search Free Pictures & Symbols</h3>
+        <button class="btn-danger" onclick="closeImagePicker()">✖ Close</button>
+      </div>
+
+      <div class="img-search-bar">
+        <input type="text" id="img-search-input" placeholder="Search free symbols & photos (e.g., apple, dog, car, happy, red)..." onkeydown="if(event.key==='Enter') runOnlineImageSearch()" />
+        <select id="img-source-select" onchange="runOnlineImageSearch()">
+          <option value="all">All Free Sources (AAC Symbols + Photos)</option>
+          <option value="arasaac">AAC Communication Symbols (ARASAAC)</option>
+          <option value="wikimedia">Real Photos & Illustrations (Wikimedia)</option>
+        </select>
+        <button class="btn-primary" onclick="runOnlineImageSearch()">Search</button>
+      </div>
+
+      <div class="color-swatches">
+        <span style="font-size:0.88rem; color:var(--text-muted); font-weight:700;">Instant Solid Colors:</span>
+        <button class="swatch-btn" style="background:#ef4444;" onclick="pickSolidColor('#ef4444', 'Red')">Red</button>
+        <button class="swatch-btn" style="background:#3b82f6;" onclick="pickSolidColor('#3b82f6', 'Blue')">Blue</button>
+        <button class="swatch-btn" style="background:#22c55e;" onclick="pickSolidColor('#22c55e', 'Green')">Green</button>
+        <button class="swatch-btn" style="background:#eab308; color:#0f172a; text-shadow:none;" onclick="pickSolidColor('#eab308', 'Yellow')">Yellow</button>
+        <button class="swatch-btn" style="background:#f97316;" onclick="pickSolidColor('#f97316', 'Orange')">Orange</button>
+        <button class="swatch-btn" style="background:#a855f7;" onclick="pickSolidColor('#a855f7', 'Purple')">Purple</button>
+        <button class="swatch-btn" style="background:#ec4899;" onclick="pickSolidColor('#ec4899', 'Pink')">Pink</button>
+        <button class="swatch-btn" style="background:#111827;" onclick="pickSolidColor('#111827', 'Black')">Black</button>
+        <button class="swatch-btn" style="background:#f8fafc; color:#0f172a; text-shadow:none;" onclick="pickSolidColor('#f8fafc', 'White')">White</button>
+      </div>
+
+      <div style="display:flex; gap:8px; align-items:center;">
+        <input type="text" id="img-custom-url" placeholder="Or paste any direct image URL (https://...) here" style="flex:1;" />
+        <button class="btn-secondary" onclick="applyCustomImageUrl()">Use URL</button>
+      </div>
+
+      <div id="img-results-status" style="font-size:0.9rem; color:var(--text-muted);">Type a word above and click Search to pull free AAC symbols and photos.</div>
+      <div id="img-results-grid"></div>
+    </div>
+  </div>
+
+  <!-- YOUTUBE IFRAME API -->
+  <script src="https://www.youtube.com/iframe_api"></script>
+
+  <script>
+    /*****************************************************************
+     * 1. SVG DATA URL GENERATOR FOR INSTANT SOLID COLOR CARDS
+     *****************************************************************/
+    function makeColorDataUrl(hexColor) {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="240" viewBox="0 0 320 240"><rect x="12" y="12" width="296" height="216" rx="34" fill="${hexColor}" stroke="#ffffff" stroke-width="8"/></svg>`;
+      return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+    }
+
+    /*****************************************************************
+     * 2. STATE & DEFAULT VISUAL QUESTIONS
+     *****************************************************************/
+    const STORAGE_KEY = 'gazenlearn_td13_data_v2';
+    const DEFAULT_QUESTION_PACK_URL = './questions-pack.json';
+
+    const DEFAULT_STATE = {
+      settings: {
+        cardStyle: 'image-and-text', // 'image-and-text' | 'image-only'
+        rewardMode: 'direct',        // 'direct' | 'choice' | 'random'
+        durationOverride: 'per-video',
+        dwellMs: 0,
+        ttsMode: 'all',
+        orderMode: 'sequential',
+        showDownloadButton: true
+      },
+      videos: [
+        {
+          id: 'vid_1',
+          title: 'Colorful Sensory Bubbles & Music',
+          youtubeId: 'tgbNymZ7vqY',
+          durationSec: 25
+        },
+        {
+          id: 'vid_2',
+          title: 'Relaxing Ocean & Dolphins',
+          youtubeId: '1ZYbU82GVz4',
+          durationSec: 30
+        }
+      ],
+      questions: [
+        {
+          id: 'q_1',
+          text: 'Which color is Red?',
+          imageUrl: '',
+          choices: [
+            { text: 'Red', imageUrl: makeColorDataUrl('#ef4444') },
+            { text: 'Blue', imageUrl: makeColorDataUrl('#3b82f6') },
+            { text: 'Green', imageUrl: makeColorDataUrl('#22c55e') },
+            { text: 'Yellow', imageUrl: makeColorDataUrl('#eab308') }
+          ],
+          correctIndex: 0,
+          videoId: 'vid_1'
+        },
+        {
+          id: 'q_2',
+          text: 'Find the Dog!',
+          imageUrl: '',
+          choices: [
+            { text: 'Dog', imageUrl: 'https://static.arasaac.org/pictograms/2475/2475_500.png' },
+            { text: 'Car', imageUrl: 'https://static.arasaac.org/pictograms/2339/2339_500.png' },
+            { text: 'Apple', imageUrl: 'https://static.arasaac.org/pictograms/2462/2462_500.png' }
+          ],
+          correctIndex: 0,
+          videoId: 'vid_2'
+        }
+      ]
+    };
+
+    let appState = loadState();
+    let currentQuestionIndex = 0;
+    let questionOrder = [];
+    let isLockedForFeedback = false;
+    let mediaCacheVersion = new URLSearchParams(window.location.search).get('v') || '';
+
+    // YouTube Player State
+    let ytPlayer = null;
+    let ytApiReady = false;
+    let rewardInterval = null;
+    let remainingRewardSeconds = 0;
+
+    function normalizeChoice(c) {
+      if (typeof c === 'string') return { text: c, imageUrl: '' };
+      return { text: c.text || '', imageUrl: c.imageUrl || '' };
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return JSON.parse(JSON.stringify(DEFAULT_STATE));
+        const parsed = JSON.parse(raw);
+        const questions = Array.isArray(parsed.questions)
+          ? parsed.questions.map(q => ({
+              ...q,
+              imageUrl: q.imageUrl || '',
+              choices: (q.choices || []).map(normalizeChoice)
+            }))
+          : DEFAULT_STATE.questions;
+
+        return {
+          settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
+          videos: Array.isArray(parsed.videos) ? parsed.videos : DEFAULT_STATE.videos,
+          questions
+        };
+      } catch (e) {
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+    }
+
+    function persistState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      updateTopBadges();
+    }
+
+    function withCacheVersion(rawUrl, version = mediaCacheVersion) {
+      if (!rawUrl || !version || /^(data|blob):/i.test(rawUrl)) return rawUrl;
+      try {
+        const url = new URL(rawUrl, window.location.href);
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') return rawUrl;
+        url.searchParams.set('v', version);
+        return url.href;
+      } catch (error) {
+        console.warn('Could not add a cache version to media URL:', rawUrl, error);
+        return rawUrl;
+      }
+    }
+
+    function showImageFallback(image, message) {
+      const fallback = document.createElement('span');
+      fallback.className = 'media-fallback';
+      fallback.textContent = message;
+      image.replaceWith(fallback);
+    }
+
+    function updateDownloadButtonVisibility() {
+      const button = document.getElementById('btn-download-app');
+      if (!button) return;
+      const visible = appState.settings.showDownloadButton !== false;
+      button.hidden = !visible;
+      button.style.display = visible ? '' : 'none';
+    }
+
+    function downloadStandaloneHtml() {
+      const standalone = document.documentElement.cloneNode(true);
+      standalone.querySelectorAll('.overlay').forEach(overlay => overlay.classList.remove('active'));
+      const imageModal = standalone.querySelector('#image-search-modal');
+      if (imageModal) imageModal.classList.remove('active');
+      const playerWrapper = standalone.querySelector('#yt-player-wrapper');
+      if (playerWrapper) playerWrapper.innerHTML = '<div id="yt-player"></div>';
+      const videoChoiceGrid = standalone.querySelector('#video-choice-grid');
+      if (videoChoiceGrid) videoChoiceGrid.innerHTML = '';
+      const imageResultsGrid = standalone.querySelector('#img-results-grid');
+      if (imageResultsGrid) imageResultsGrid.innerHTML = '';
+      const timerDisplay = standalone.querySelector('#timer-display');
+      if (timerDisplay) timerDisplay.textContent = 'Reward Time Remaining: 30s';
+
+      standalone.querySelectorAll('.cg-tab').forEach(tab => tab.classList.remove('active'));
+      standalone.querySelectorAll('.cg-panel').forEach(panel => panel.classList.remove('active'));
+      const firstTab = standalone.querySelector('.cg-tab');
+      const firstPanel = standalone.querySelector('.cg-panel');
+      if (firstTab) firstTab.classList.add('active');
+      if (firstPanel) firstPanel.classList.add('active');
+
+      standalone.querySelectorAll('.gaze-active, .correct, .wrong').forEach(element => {
+        element.classList.remove('gaze-active', 'correct', 'wrong');
+      });
+      standalone.querySelectorAll('.dwell-fill').forEach(fill => {
+        fill.style.width = '0%';
+      });
+      const holdBar = standalone.querySelector('#caregiver-hold-bar');
+      if (holdBar) holdBar.style.width = '0%';
+
+      const downloadButton = standalone.querySelector('#btn-download-app');
+      if (downloadButton) {
+        const visible = appState.settings.showDownloadButton !== false;
+        downloadButton.hidden = !visible;
+        downloadButton.style.display = visible ? '' : 'none';
+      }
+
+      const html = '<!DOCTYPE html>\n' + standalone.outerHTML;
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = objectUrl;
+      link.download = 'GazeNLearn.html';
+      link.style.display = 'none';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1500);
+    }
+
+    function validateQuestionPack(pack) {
+      if (!pack || typeof pack !== 'object' || Array.isArray(pack)) {
+        throw new Error('The JSON root must be an object.');
+      }
+      if (!Array.isArray(pack.questions) || !Array.isArray(pack.videos)) {
+        throw new Error('The pack must contain both "questions" and "videos" arrays.');
+      }
+
+      const validateImageUrl = (imageUrl, label) => {
+        if (imageUrl == null || imageUrl === '') return '';
+        if (typeof imageUrl !== 'string') {
+          throw new Error(`${label} must be a URL string.`);
+        }
+        if (/^data:image\//i.test(imageUrl)) return imageUrl;
+        try {
+          const url = new URL(imageUrl, window.location.href);
+          if (url.protocol === 'http:' || url.protocol === 'https:') return imageUrl;
+        } catch (error) {
+          throw new Error(`${label} is not a valid image URL.`);
+        }
+        throw new Error(`${label} must use HTTP, HTTPS, or an image data URL.`);
+      };
+
+      const validateIds = (items, type) => {
+        const ids = new Set();
+        items.forEach((item, index) => {
+          if (!item || typeof item !== 'object' || Array.isArray(item)) {
+            throw new Error(`${type} item ${index + 1} must be an object.`);
+          }
+          if (typeof item.id !== 'string' || !/^[A-Za-z0-9_-]+$/.test(item.id)) {
+            throw new Error(`${type} item ${index + 1} needs an ID containing only letters, numbers, underscores, or hyphens.`);
+          }
+          if (ids.has(item.id)) {
+            throw new Error(`The pack contains duplicate ${type.toLowerCase()} ID "${item.id}".`);
+          }
+          ids.add(item.id);
+        });
+      };
+
+      validateIds(pack.questions, 'Question');
+      validateIds(pack.videos, 'Video');
+
+      const questions = pack.questions.map((question, index) => {
+        if (typeof question.text !== 'string' || !question.text.trim()) {
+          throw new Error(`Question ${index + 1} needs question text.`);
+        }
+        if (!Array.isArray(question.choices) || question.choices.length < 2 || question.choices.length > 4) {
+          throw new Error(`Question ${index + 1} must have 2 to 4 answer choices.`);
+        }
+        const choices = question.choices.map((choice, choiceIndex) => {
+          if (typeof choice === 'string') return normalizeChoice(choice);
+          if (!choice || typeof choice !== 'object' || Array.isArray(choice)) {
+            throw new Error(`Question ${index + 1}, choice ${choiceIndex + 1} is invalid.`);
+          }
+          if (typeof choice.text !== 'string') {
+            throw new Error(`Question ${index + 1}, choice ${choiceIndex + 1} needs text and an optional image URL.`);
+          }
+          return {
+            text: choice.text,
+            imageUrl: validateImageUrl(choice.imageUrl, `Question ${index + 1}, choice ${choiceIndex + 1} image URL`)
+          };
+        });
+        const correctIndex = question.correctIndex == null ? 0 : Number(question.correctIndex);
+        if (!Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= choices.length) {
+          throw new Error(`Question ${index + 1} has an invalid correct answer index.`);
+        }
+        if (choices.some(choice => !choice.text.trim() && !choice.imageUrl)) {
+          throw new Error(`Question ${index + 1} has an answer choice without text or an image.`);
+        }
+        return {
+          ...question,
+          imageUrl: validateImageUrl(question.imageUrl, `Question ${index + 1} image URL`),
+          choices,
+          correctIndex
+        };
+      });
+
+      const videos = pack.videos.map((video, index) => {
+        if (typeof video.title !== 'string' || !video.title.trim()) {
+          throw new Error(`Video ${index + 1} needs a title.`);
+        }
+        const youtubeId = typeof video.youtubeId === 'string' ? extractYouTubeId(video.youtubeId) : null;
+        if (!youtubeId) {
+          throw new Error(`Video ${index + 1} needs a valid YouTube video ID.`);
+        }
+        const durationSec = Number(video.durationSec);
+        if (video.durationSec != null && (!Number.isFinite(durationSec) || durationSec < 0)) {
+          throw new Error(`Video ${index + 1} has an invalid duration.`);
+        }
+        return { ...video, youtubeId, durationSec: video.durationSec == null ? 0 : durationSec };
+      });
+
+      return { questions, videos };
+    }
+
+    async function loadQuestionPack(mode, forceRefresh = false) {
+      const status = document.getElementById('question-pack-status');
+      const urlInput = document.getElementById('question-pack-url');
+      const packUrl = (urlInput.value.trim() || DEFAULT_QUESTION_PACK_URL);
+      const buttons = document.querySelectorAll('#tab-packs button');
+
+      if (mode === 'replace' && !confirm('Replace all saved questions and videos with the contents of this pack? Your settings will be kept.')) {
+        status.textContent = 'Replacement cancelled; your current bank is unchanged.';
+        return;
+      }
+
+      buttons.forEach(button => { button.disabled = true; });
+      status.textContent = `Loading pack from ${packUrl}...`;
+
+      try {
+        const fetchUrl = forceRefresh ? withCacheVersion(packUrl, String(Date.now())) : packUrl;
+        const response = await fetch(fetchUrl, {
+          cache: forceRefresh ? 'reload' : 'no-store',
+          headers: { Accept: 'application/json' }
+        });
+        if (!response.ok) {
+          throw new Error(`Request failed (${response.status} ${response.statusText}).`);
+        }
+
+        let rawPack;
+        try {
+          rawPack = await response.json();
+        } catch (error) {
+          throw new Error('The URL did not return valid JSON.');
+        }
+        const pack = validateQuestionPack(rawPack);
+
+        let addedQuestions = 0;
+        let addedVideos = 0;
+        if (mode === 'replace') {
+          appState.questions = pack.questions;
+          appState.videos = pack.videos;
+        } else {
+          const questionIds = new Set(appState.questions.map(question => question.id));
+          const videoIds = new Set(appState.videos.map(video => video.id));
+          const newQuestions = pack.questions.filter(question => !questionIds.has(question.id));
+          const newVideos = pack.videos.filter(video => !videoIds.has(video.id));
+          appState.questions.push(...newQuestions);
+          appState.videos.push(...newVideos);
+          addedQuestions = newQuestions.length;
+          addedVideos = newVideos.length;
+        }
+
+        persistState();
+        buildQuestionOrder();
+        renderQuizStage();
+        renderVideoDropdown();
+        renderQuestionList();
+        renderVideoList();
+
+        if (mode === 'replace') {
+          status.textContent = `Bank replaced with ${pack.questions.length} questions and ${pack.videos.length} videos.`;
+        } else {
+          status.textContent = `Pack merged: added ${addedQuestions} questions and ${addedVideos} videos. Existing IDs were kept unchanged.`;
+        }
+      } catch (error) {
+        status.textContent = `Could not load question pack: ${error.message}`;
+      } finally {
+        buttons.forEach(button => { button.disabled = false; });
+      }
+    }
+
+    async function reloadLatestFromGitHub() {
+      mediaCacheVersion = String(Date.now());
+      renderQuizStage();
+      renderQuestionList();
+      renderVideoList();
+      await loadQuestionPack('merge', true);
+    }
+
+    /*****************************************************************
+     * 3. FREE ONLINE IMAGE & AAC PICTOGRAM SEARCH ENGINE
+     *    - ARASAAC Open AAC Symbol API (free, no key, built for Tobii/AAC!)
+     *    - Wikimedia Commons Open Image API (free, no key, real photos)
+     *****************************************************************/
+    let pickerTarget = { type: 'question', index: -1 };
+
+    function openImagePicker(type, index) {
+      pickerTarget = { type, index };
+      const modal = document.getElementById('image-search-modal');
+      const input = document.getElementById('img-search-input');
+      const title = document.getElementById('img-modal-title');
+
+      let defaultQuery = '';
+      if (type === 'question') {
+        title.textContent = '🔍 Choose Picture for Question';
+        defaultQuery = document.getElementById('q-text').value.trim();
+      } else {
+        title.textContent = `🔍 Choose Picture for Answer ${index + 1}`;
+        const labelInputs = document.querySelectorAll('.choice-text-input');
+        if (labelInputs[index]) defaultQuery = labelInputs[index].value.trim();
+      }
+
+      input.value = defaultQuery;
+      document.getElementById('img-custom-url').value = '';
+      modal.classList.add('active');
+
+      if (defaultQuery) {
+        runOnlineImageSearch();
+      } else {
+        document.getElementById('img-results-grid').innerHTML = '';
+        document.getElementById('img-results-status').textContent =
+          'Search any word (e.g., "apple", "cat", "bus", "water") or click a solid color swatch above.';
+      }
+      input.focus();
+    }
+
+    function closeImagePicker() {
+      document.getElementById('image-search-modal').classList.remove('active');
+    }
+
+    function selectPickedImage(imageUrl, suggestedLabel = '') {
+      if (pickerTarget.type === 'question') {
+        document.getElementById('q-img-url').value = imageUrl;
+        const prev = document.getElementById('q-img-preview');
+        prev.src = imageUrl;
+        prev.style.display = 'block';
+        document.getElementById('q-img-status').textContent = 'Picture selected';
+      } else {
+        const idx = pickerTarget.index;
+        const urlInputs = document.querySelectorAll('.choice-img-input');
+        const previews = document.querySelectorAll('.choice-img-preview');
+        const textInputs = document.querySelectorAll('.choice-text-input');
+
+        if (urlInputs[idx]) urlInputs[idx].value = imageUrl;
+        if (previews[idx]) {
+          previews[idx].src = imageUrl;
+          previews[idx].style.display = 'block';
+        }
+        if (suggestedLabel && textInputs[idx] && !textInputs[idx].value.trim()) {
+          textInputs[idx].value = suggestedLabel;
+        }
+      }
+      closeImagePicker();
+    }
+
+    function pickSolidColor(hex, colorName) {
+      const dataUrl = makeColorDataUrl(hex);
+      selectPickedImage(dataUrl, colorName);
+    }
+
+    function applyCustomImageUrl() {
+      const url = document.getElementById('img-custom-url').value.trim();
+      if (!url) return;
+      selectPickedImage(url);
+    }
+
+    async function runOnlineImageSearch() {
+      const query = document.getElementById('img-search-input').value.trim();
+      const source = document.getElementById('img-source-select').value;
+      const grid = document.getElementById('img-results-grid');
+      const status = document.getElementById('img-results-status');
+
+      if (!query) {
+        status.textContent = 'Please type a search word first.';
+        return;
+      }
+
+      status.textContent = `Searching free images for "${query}"...`;
+      grid.innerHTML = '';
+
+      let combinedResults = [];
+
+      // 1. ARASAAC AAC Pictograms (Free open-source AAC symbol library used on Tobii devices)
+      if (source === 'all' || source === 'arasaac') {
+        try {
+          const res = await fetch(`https://api.arasaac.org/api/pictograms/en/search/${encodeURIComponent(query)}`);
+          if (res.ok) {
+            const data = await res.json();
+            const topArasaac = data.slice(0, 18).map(item => ({
+              url: `https://static.arasaac.org/pictograms/${item._id}/${item._id}_500.png`,
+              label: (item.keywords && item.keywords[0] && item.keywords[0].keyword) || query,
+              badge: 'AAC Symbol'
+            }));
+            combinedResults.push(...topArasaac);
+          }
+        } catch (e) {
+          console.warn('ARASAAC search failed:', e);
+        }
+      }
+
+      // 2. Wikimedia Commons Free Photos & Illustrations
+      if (source === 'all' || source === 'wikimedia') {
+        try {
+          const wikiUrl = `https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=${encodeURIComponent(query + ' filetype:bitmap|drawing')}&gsrnamespace=6&gsrlimit=18&prop=imageinfo&iiprop=url&iiurlwidth=320&format=json&origin=*`;
+          const res = await fetch(wikiUrl);
+          if (res.ok) {
+            const data = await res.json();
+            const pages = (data.query && data.query.pages) ? Object.values(data.query.pages) : [];
+            const topWiki = pages
+              .filter(p => p.imageinfo && p.imageinfo[0] && (p.imageinfo[0].thumburl || p.imageinfo[0].url))
+              .map(p => ({
+                url: p.imageinfo[0].thumburl || p.imageinfo[0].url,
+                label: p.title.replace(/^File:/, '').replace(/\.[^.]+$/, '').slice(0, 28),
+                badge: 'Free Photo'
+              }));
+            combinedResults.push(...topWiki);
+          }
+        } catch (e) {
+          console.warn('Wikimedia search failed:', e);
+        }
+      }
+
+      if (!combinedResults.length) {
+        status.textContent = `No images found for "${query}". Try a simpler single word (like "apple" or "dog").`;
+        return;
+      }
+
+      status.textContent = `Found ${combinedResults.length} free pictures for "${query}". Click any picture to select it:`;
+
+      combinedResults.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'img-result-item';
+        card.innerHTML = `
+          <img src="${escapeHtml(withCacheVersion(item.url))}" alt="${escapeHtml(item.label)}" loading="lazy" />
+          <span>${escapeHtml(item.label)}</span>
+        `;
+        card.querySelector('img').onerror = event => {
+          showImageFallback(event.currentTarget, 'Picture unavailable');
+        };
+        card.onclick = () => selectPickedImage(item.url, capitalizeFirst(item.label));
+        grid.appendChild(card);
+      });
+    }
+
+    function capitalizeFirst(str) {
+      if (!str) return '';
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    /*****************************************************************
+     * 4. YOUTUBE URL PARSER & IFRAME PLAYER
+     *****************************************************************/
+    function extractYouTubeId(url) {
+      if (!url) return null;
+      const trimmed = url.trim();
+      if (/^[a-zA-Z0-9_-]{11}$/.test(trimmed)) return trimmed;
+      const patterns = [
+        /(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/|youtube\.com\/shorts\/)([a-zA-Z0-9_-]{11})/,
+        /[?&]v=([a-zA-Z0-9_-]{11})/
+      ];
+      for (const p of patterns) {
+        const match = trimmed.match(p);
+        if (match && match[1]) return match[1];
+      }
+      return null;
+    }
+
+    function onYouTubeIframeAPIReady() {
+      ytApiReady = true;
+    }
+
+    function playRewardVideo(videoObj) {
+      if (!videoObj || !videoObj.youtubeId) {
+        advanceToNextQuestion();
+        return;
+      }
+
+      let duration = Number(videoObj.durationSec) || 0;
+      if (appState.settings.durationOverride !== 'per-video') {
+        duration = Number(appState.settings.durationOverride);
+      }
+
+      const overlay = document.getElementById('video-player-overlay');
+      overlay.classList.add('active');
+
+      const timerDisplay = document.getElementById('timer-display');
+      if (duration > 0) {
+        remainingRewardSeconds = duration;
+        timerDisplay.textContent = `Reward Time: ${remainingRewardSeconds}s`;
+      } else {
+        remainingRewardSeconds = -1;
+        timerDisplay.textContent = `Playing Full Video`;
+      }
+
+      if (ytPlayer && typeof ytPlayer.destroy === 'function') {
+        ytPlayer.destroy();
+        ytPlayer = null;
+      }
+      document.getElementById('yt-player-wrapper').innerHTML = '<div id="yt-player"></div>';
+
+      if (ytApiReady && window.YT && window.YT.Player) {
+        ytPlayer = new YT.Player('yt-player', {
+          width: '100%',
+          height: '100%',
+          videoId: videoObj.youtubeId,
+          playerVars: {
+            autoplay: 1,
+            controls: 1,
+            rel: 0,
+            modestbranding: 1,
+            fs: 0
+          },
+          events: {
+            onReady: (event) => {
+              event.target.playVideo();
+              startRewardCountdown();
+            },
+            onStateChange: (event) => {
+              if (event.data === YT.PlayerState.ENDED) {
+                finishVideoReward();
+              }
+            },
+            onError: () => {
+              timerDisplay.textContent = 'Video unavailable or embedding disabled by owner.';
+            }
+          }
+        });
+      } else {
+        document.getElementById('yt-player-wrapper').innerHTML = `
+          <iframe id="yt-player-frame"
+            src="https://www.youtube.com/embed/${encodeURIComponent(videoObj.youtubeId)}?autoplay=1&rel=0"
+            allow="autoplay; encrypted-media" allowfullscreen>
+          </iframe>`;
+        startRewardCountdown();
+      }
+    }
+
+    function startRewardCountdown() {
+      clearInterval(rewardInterval);
+      if (remainingRewardSeconds <= 0) return;
+      const timerDisplay = document.getElementById('timer-display');
+
+      rewardInterval = setInterval(() => {
+        remainingRewardSeconds--;
+        if (remainingRewardSeconds <= 0) {
+          finishVideoReward();
+        } else {
+          timerDisplay.textContent = `Reward Time: ${remainingRewardSeconds}s`;
+        }
+      }, 1000);
+    }
+
+    function finishVideoReward() {
+      clearInterval(rewardInterval);
+      if (ytPlayer && typeof ytPlayer.stopVideo === 'function') {
+        try { ytPlayer.stopVideo(); } catch (e) {}
+      }
+      document.getElementById('yt-player-wrapper').innerHTML = '<div id="yt-player"></div>';
+      document.getElementById('video-player-overlay').classList.remove('active');
+      advanceToNextQuestion();
+    }
+
+    /*****************************************************************
+     * 5. TEXT-TO-SPEECH (TTS)
+     *****************************************************************/
+    function speakText(text, interrupt = true) {
+      if (!('speechSynthesis' in window)) return;
+      if (appState.settings.ttsMode === 'off') return;
+      if (!text) return;
+      if (interrupt) window.speechSynthesis.cancel();
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.rate = 0.95;
+      utterance.pitch = 1.0;
+      window.speechSynthesis.speak(utterance);
+    }
+
+    function speakCurrentQuestion() {
+      const q = getCurrentQuestion();
+      if (!q) return;
+      if (appState.settings.ttsMode === 'off') return;
+      speakText(q.text, true);
+    }
+
+    /*****************************************************************
+     * 6. BUILT-IN OPTIONAL EYE-GAZE DWELL ENGINE
+     *****************************************************************/
+    let activeDwellAnim = null;
+
+    function attachGazeDwell(btnElement, speakLabelOnHover, onTrigger) {
+      btnElement.addEventListener('pointerenter', () => {
+        btnElement.classList.add('gaze-active');
+
+        if (speakLabelOnHover && appState.settings.ttsMode === 'all' && !isLockedForFeedback) {
+          speakText(speakLabelOnHover, true);
+        }
+
+        const dwellMs = Number(appState.settings.dwellMs) || 0;
+        if (dwellMs <= 0) return;
+
+        const fill = btnElement.querySelector('.dwell-fill');
+        const start = performance.now();
+
+        function step(now) {
+          const elapsed = now - start;
+          const pct = Math.min(100, (elapsed / dwellMs) * 100);
+          if (fill) fill.style.width = pct + '%';
+          if (elapsed >= dwellMs) {
+            cancelDwell(btnElement);
+            onTrigger();
+          } else {
+            activeDwellAnim = requestAnimationFrame(step);
+          }
+        }
+        activeDwellAnim = requestAnimationFrame(step);
+      });
+
+      btnElement.addEventListener('pointerleave', () => {
+        cancelDwell(btnElement);
+      });
+    }
+
+    function cancelDwell(btnElement) {
+      btnElement.classList.remove('gaze-active');
+      if (activeDwellAnim) {
+        cancelAnimationFrame(activeDwellAnim);
+        activeDwellAnim = null;
+      }
+      const fill = btnElement.querySelector('.dwell-fill');
+      if (fill) fill.style.width = '0%';
+    }
+
+    /*****************************************************************
+     * 7. QUIZ ENGINE & REWARD ROUTING
+     *****************************************************************/
+    function buildQuestionOrder() {
+      questionOrder = appState.questions.map((_, idx) => idx);
+      if (appState.settings.orderMode === 'shuffle') {
+        for (let i = questionOrder.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [questionOrder[i], questionOrder[j]] = [questionOrder[j], questionOrder[i]];
+        }
+      }
+      currentQuestionIndex = 0;
+    }
+
+    function getCurrentQuestion() {
+      if (!appState.questions.length) return null;
+      const realIdx = questionOrder[currentQuestionIndex] ?? 0;
+      return appState.questions[realIdx] || appState.questions[0];
+    }
+
+    function updateTopBadges() {
+      const total = appState.questions.length;
+      const current = total > 0 ? (currentQuestionIndex + 1) : 0;
+      document.getElementById('progress-badge').textContent = `Question ${current} of ${total}`;
+
+      const modeMap = {
+        direct: 'Reward: Direct Video',
+        choice: 'Reward: User Picks Video',
+        random: 'Reward: Random Video'
+      };
+      document.getElementById('mode-badge').textContent = modeMap[appState.settings.rewardMode] || 'Reward: Direct';
+      updateDownloadButtonVisibility();
+    }
+
+    function renderQuizStage() {
+      isLockedForFeedback = false;
+      updateTopBadges();
+
+      const qDisplay = document.getElementById('question-display');
+      const qImg = document.getElementById('question-image');
+      const grid = document.getElementById('answers-grid');
+      grid.innerHTML = '';
+
+      const q = getCurrentQuestion();
+      if (!q) {
+        qImg.classList.remove('visible');
+        qDisplay.textContent = 'No questions yet! Hold "Caregiver Setup" in the top right to add questions.';
+        return;
+      }
+
+      qDisplay.textContent = q.text;
+      if (q.imageUrl) {
+        qImg.onerror = () => {
+          qImg.classList.remove('visible');
+          qImg.removeAttribute('src');
+        };
+        qImg.src = withCacheVersion(q.imageUrl);
+        qImg.classList.add('visible');
+      } else {
+        qImg.src = '';
+        qImg.classList.remove('visible');
+      }
+
+      grid.className = q.choices.length === 2 ? 'grid-2' : 'grid-4';
+      const hideLabelWhenImagePresent = appState.settings.cardStyle === 'image-only';
+
+      q.choices.forEach((choiceObj, idx) => {
+        const choice = normalizeChoice(choiceObj);
+        const btn = document.createElement('button');
+        btn.className = 'gaze-btn answer-card';
+
+        if (!choice.imageUrl) {
+          btn.classList.add('no-image');
+        } else if (hideLabelWhenImagePresent) {
+          btn.classList.add('image-only');
+        }
+
+        let innerHtml = '';
+        if (choice.imageUrl) {
+          innerHtml += `<img class="answer-pic" src="${escapeHtml(withCacheVersion(choice.imageUrl))}" alt="${escapeHtml(choice.text)}" />`;
+        }
+        if (!choice.imageUrl || !hideLabelWhenImagePresent) {
+          innerHtml += `<span class="answer-label">${escapeHtml(choice.text)}</span>`;
+        }
+        innerHtml += `<div class="dwell-fill"></div>`;
+        btn.innerHTML = innerHtml;
+
+        const answerImage = btn.querySelector('.answer-pic');
+        if (answerImage) {
+          answerImage.onerror = () => {
+            answerImage.remove();
+            btn.classList.remove('image-only');
+            btn.classList.add('no-image');
+            if (!btn.querySelector('.answer-label')) {
+              const label = document.createElement('span');
+              label.className = 'answer-label';
+              label.textContent = choice.text || 'Image unavailable';
+              btn.insertBefore(label, btn.querySelector('.dwell-fill'));
+            }
+          };
+        }
+
+        const handleSelect = () => handleAnswerSelection(idx, btn);
+        btn.addEventListener('click', handleSelect);
+        attachGazeDwell(btn, choice.text, handleSelect);
+
+        grid.appendChild(btn);
+      });
+
+      setTimeout(() => {
+        if (!document.getElementById('caregiver-overlay').classList.contains('active')) {
+          speakCurrentQuestion();
+        }
+      }, 300);
+    }
+
+    function handleAnswerSelection(selectedIndex, btnElement) {
+      if (isLockedForFeedback) return;
+      const q = getCurrentQuestion();
+      if (!q) return;
+
+      if (selectedIndex === q.correctIndex) {
+        isLockedForFeedback = true;
+        btnElement.classList.add('correct');
+        if (appState.settings.ttsMode !== 'off') {
+          speakText('Great job!', true);
+        }
+        setTimeout(() => {
+          triggerReward(q);
+        }, 900);
+      } else {
+        btnElement.classList.add('wrong');
+        if (appState.settings.ttsMode !== 'off') {
+          speakText('Try again', true);
+        }
+      }
+    }
+
+    function triggerReward(question) {
+      const mode = appState.settings.rewardMode;
+      const videos = appState.videos;
+
+      if (!videos.length) {
+        advanceToNextQuestion();
+        return;
+      }
+
+      if (mode === 'direct') {
+        const assigned = videos.find(v => v.id === question.videoId) || videos[0];
+        playRewardVideo(assigned);
+      } else if (mode === 'random') {
+        const randomVid = videos[Math.floor(Math.random() * videos.length)];
+        playRewardVideo(randomVid);
+      } else if (mode === 'choice') {
+        openVideoChoiceScreen();
+      }
+    }
+
+    function openVideoChoiceScreen() {
+      const overlay = document.getElementById('video-choice-overlay');
+      const grid = document.getElementById('video-choice-grid');
+      grid.innerHTML = '';
+
+      if (appState.settings.ttsMode !== 'off') {
+        speakText('Great job! Pick a video to watch.', true);
+      }
+
+      appState.videos.forEach(vid => {
+        const card = document.createElement('button');
+        card.className = 'gaze-btn video-choice-card';
+        const thumbUrl = withCacheVersion(`https://img.youtube.com/vi/${vid.youtubeId}/hqdefault.jpg`);
+        card.innerHTML = `
+          <img src="${thumbUrl}" alt="${escapeHtml(vid.title)}" />
+          <div class="video-choice-title">${escapeHtml(vid.title)}</div>
+          <div class="dwell-fill"></div>
+        `;
+        card.querySelector('img').onerror = event => {
+          showImageFallback(event.currentTarget, 'Video preview unavailable');
+        };
+        const pick = () => {
+          overlay.classList.remove('active');
+          playRewardVideo(vid);
+        };
+        card.addEventListener('click', pick);
+        attachGazeDwell(card, vid.title, pick);
+        grid.appendChild(card);
+      });
+
+      overlay.classList.add('active');
+    }
+
+    function advanceToNextQuestion() {
+      if (!appState.questions.length) return;
+      currentQuestionIndex++;
+      if (currentQuestionIndex >= questionOrder.length) {
+        buildQuestionOrder();
+      }
+      renderQuizStage();
+    }
+
+    /*****************************************************************
+     * 8. CAREGIVER HOLD BUTTON (PREVENTS ACCIDENTAL GAZE EXIT)
+     *****************************************************************/
+    const btnCaregiver = document.getElementById('btn-caregiver');
+    const holdBar = document.getElementById('caregiver-hold-bar');
+    let holdTimer = null;
+    let holdStart = 0;
+    const HOLD_DURATION = 2000;
+
+    function startCaregiverHold(e) {
+      e.preventDefault();
+      holdStart = performance.now();
+      holdTimer = requestAnimationFrame(updateCaregiverHold);
+    }
+
+    function updateCaregiverHold(now) {
+      const elapsed = now - holdStart;
+      const pct = Math.min(100, (elapsed / HOLD_DURATION) * 100);
+      holdBar.style.width = pct + '%';
+      if (elapsed >= HOLD_DURATION) {
+        cancelCaregiverHold();
+        openCaregiver();
+      } else {
+        holdTimer = requestAnimationFrame(updateCaregiverHold);
+      }
+    }
+
+    function cancelCaregiverHold() {
+      if (holdTimer) {
+        cancelAnimationFrame(holdTimer);
+        holdTimer = null;
+      }
+      holdBar.style.width = '0%';
+    }
+
+    btnCaregiver.addEventListener('pointerdown', startCaregiverHold);
+    btnCaregiver.addEventListener('pointerup', cancelCaregiverHold);
+    btnCaregiver.addEventListener('pointerleave', cancelCaregiverHold);
+
+    /*****************************************************************
+     * 9. CAREGIVER DASHBOARD CRUD LOGIC
+     *****************************************************************/
+    function openCaregiver() {
+      window.speechSynthesis.cancel();
+      populateSettingsForm();
+      renderVideoDropdown();
+      renderAnswerInputs();
+      renderQuestionList();
+      renderVideoList();
+      document.getElementById('caregiver-overlay').classList.add('active');
+    }
+
+    function closeCaregiver() {
+      document.getElementById('caregiver-overlay').classList.remove('active');
+      buildQuestionOrder();
+      renderQuizStage();
+    }
+
+    function switchTab(tabId, tabBtn) {
+      document.querySelectorAll('.cg-tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.cg-panel').forEach(p => p.classList.remove('active'));
+      tabBtn.classList.add('active');
+      document.getElementById(tabId).classList.add('active');
+    }
+
+    function clearQuestionImage() {
+      document.getElementById('q-img-url').value = '';
+      const prev = document.getElementById('q-img-preview');
+      prev.src = '';
+      prev.style.display = 'none';
+      document.getElementById('q-img-status').textContent = 'No picture attached';
+    }
+
+    function clearChoiceImage(idx) {
+      const urlInputs = document.querySelectorAll('.choice-img-input');
+      const previews = document.querySelectorAll('.choice-img-preview');
+      if (urlInputs[idx]) urlInputs[idx].value = '';
+      if (previews[idx]) {
+        previews[idx].src = '';
+        previews[idx].style.display = 'none';
+      }
+    }
+
+    function renderAnswerInputs(existingChoices = null, correctIdx = 0) {
+      const count = Number(document.getElementById('q-choice-count').value);
+      const container = document.getElementById('answer-inputs-container');
+      container.innerHTML = '<label>Answer Choices (Select radio for CORRECT answer • Pick a free picture + spoken word label)</label>';
+
+      for (let i = 0; i < count; i++) {
+        const item = existingChoices && existingChoices[i] ? normalizeChoice(existingChoices[i]) : { text: '', imageUrl: '' };
+        const checked = i === correctIdx ? 'checked' : '';
+        const imgDisplay = item.imageUrl ? 'block' : 'none';
+
+        const row = document.createElement('div');
+        row.className = 'answer-row-card';
+        row.innerHTML = `
+          <input type="radio" name="correct-choice" value="${i}" ${checked} title="Mark as correct answer" />
+          <img class="media-thumb choice-img-preview" src="${item.imageUrl}" style="display:${imgDisplay};" />
+          <input type="hidden" class="choice-img-input" value="${escapeHtml(item.imageUrl)}" />
+          <input type="text" class="choice-text-input" placeholder="Spoken / Displayed Label ${i + 1} (e.g., Red, Dog)" value="${escapeHtml(item.text)}" />
+          <button type="button" class="btn-secondary" onclick="openImagePicker('choice', ${i})">🔍 Find Picture</button>
+          <button type="button" class="btn-secondary" onclick="clearChoiceImage(${i})" title="Remove Picture">✖</button>
+        `;
+        container.appendChild(row);
+      }
+    }
+
+    function renderVideoDropdown(selectedId = null) {
+      const sel = document.getElementById('q-direct-video');
+      sel.innerHTML = '';
+      if (!appState.videos.length) {
+        sel.innerHTML = '<option value="">(No videos added yet)</option>';
+        return;
+      }
+      appState.videos.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.id;
+        opt.textContent = `${v.title} (${v.durationSec > 0 ? v.durationSec + 's' : 'Full'})`;
+        if (selectedId && v.id === selectedId) opt.selected = true;
+        sel.appendChild(opt);
+      });
+    }
+
+    function saveQuestion() {
+      const text = document.getElementById('q-text').value.trim();
+      if (!text) {
+        alert('Please enter the question text so the device can read it aloud.');
+        return;
+      }
+
+      const imageUrl = document.getElementById('q-img-url').value.trim();
+      const textInputs = Array.from(document.querySelectorAll('.choice-text-input'));
+      const imgInputs = Array.from(document.querySelectorAll('.choice-img-input'));
+
+      const choices = textInputs.map((inp, i) => ({
+        text: inp.value.trim(),
+        imageUrl: (imgInputs[i] ? imgInputs[i].value.trim() : '')
+      }));
+
+      if (choices.some(c => !c.text && !c.imageUrl)) {
+        alert('Each answer choice needs at least a picture or a word label.');
+        return;
+      }
+
+      const checkedRadio = document.querySelector('input[name="correct-choice"]:checked');
+      const correctIndex = checkedRadio ? Number(checkedRadio.value) : 0;
+      const videoId = document.getElementById('q-direct-video').value;
+      const editId = document.getElementById('edit-q-id').value;
+
+      if (editId) {
+        const idx = appState.questions.findIndex(q => q.id === editId);
+        if (idx !== -1) {
+          appState.questions[idx] = { id: editId, text, imageUrl, choices, correctIndex, videoId };
+        }
+      } else {
+        appState.questions.push({
+          id: 'q_' + Date.now(),
+          text,
+          imageUrl,
+          choices,
+          correctIndex,
+          videoId
+        });
+      }
+
+      persistState();
+      resetQuestionForm();
+      renderQuestionList();
+    }
+
+    function editQuestion(id) {
+      const q = appState.questions.find(item => item.id === id);
+      if (!q) return;
+      document.getElementById('edit-q-id').value = q.id;
+      document.getElementById('q-text').value = q.text;
+      document.getElementById('q-img-url').value = q.imageUrl || '';
+
+      const prev = document.getElementById('q-img-preview');
+      if (q.imageUrl) {
+        prev.src = q.imageUrl;
+        prev.style.display = 'block';
+        document.getElementById('q-img-status').textContent = 'Picture attached';
+      } else {
+        clearQuestionImage();
+      }
+
+      document.getElementById('q-choice-count').value = String(q.choices.length);
+      renderAnswerInputs(q.choices, q.correctIndex);
+      renderVideoDropdown(q.videoId);
+      document.getElementById('caregiver-overlay').scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deleteQuestion(id) {
+      if (!confirm('Delete this question?')) return;
+      appState.questions = appState.questions.filter(q => q.id !== id);
+      persistState();
+      renderQuestionList();
+    }
+
+    function resetQuestionForm() {
+      document.getElementById('edit-q-id').value = '';
+      document.getElementById('q-text').value = '';
+      clearQuestionImage();
+      document.getElementById('q-choice-count').value = '4';
+      renderAnswerInputs();
+      renderVideoDropdown();
+    }
+
+    function renderQuestionList() {
+      const list = document.getElementById('question-list');
+      document.getElementById('q-count-label').textContent = appState.questions.length;
+      list.innerHTML = '';
+
+      appState.questions.forEach((q, idx) => {
+        const vid = appState.videos.find(v => v.id === q.videoId);
+        const vidName = vid ? vid.title : 'Default / First Video';
+        const answersSummary = q.choices
+          .map((cObj, i) => {
+            const c = normalizeChoice(cObj);
+            const picIcon = c.imageUrl ? '🖼️ ' : '';
+            const label = escapeHtml(c.text || 'Picture');
+            return i === q.correctIndex ? `✅ ${picIcon}${label}` : `${picIcon}${label}`;
+          })
+          .join('  |  ');
+
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div style="display:flex; align-items:center; gap:14px;">
+            ${q.imageUrl ? `<img src="${escapeHtml(withCacheVersion(q.imageUrl))}" class="media-thumb" alt="Question picture" />` : ''}
+            <div class="item-info">
+              <h4>${idx + 1}. ${escapeHtml(q.text)}</h4>
+              <p>${answersSummary}</p>
+              <p style="margin-top:4px; color:var(--accent);">Direct Video: ${escapeHtml(vidName)}</p>
+            </div>
+          </div>
+          <div style="display:flex; gap:8px; flex-shrink:0;">
+            <button class="btn-secondary" onclick="editQuestion('${q.id}')">Edit</button>
+            <button class="btn-danger" onclick="deleteQuestion('${q.id}')">Delete</button>
+          </div>
+        `;
+        const questionImage = card.querySelector('.media-thumb');
+        if (questionImage) {
+          questionImage.onerror = event => showImageFallback(event.currentTarget, 'Picture unavailable');
+        }
+        list.appendChild(card);
+      });
+    }
+
+    function addVideo() {
+      const title = document.getElementById('v-title').value.trim();
+      const url = document.getElementById('v-url').value.trim();
+      const durationSec = Math.max(0, Number(document.getElementById('v-duration').value) || 0);
+
+      const youtubeId = extractYouTubeId(url);
+      if (!youtubeId) {
+        alert('Could not find a valid YouTube Video ID in that link. Please paste a standard YouTube URL.');
+        return;
+      }
+
+      appState.videos.push({
+        id: 'vid_' + Date.now(),
+        title: title || `YouTube Video (${youtubeId})`,
+        youtubeId,
+        durationSec
+      });
+
+      document.getElementById('v-title').value = '';
+      document.getElementById('v-url').value = '';
+      persistState();
+      renderVideoList();
+      renderVideoDropdown();
+    }
+
+    function deleteVideo(id) {
+      if (!confirm('Remove this video from the reward bank?')) return;
+      appState.videos = appState.videos.filter(v => v.id !== id);
+      persistState();
+      renderVideoList();
+      renderVideoDropdown();
+    }
+
+    function renderVideoList() {
+      const list = document.getElementById('video-list');
+      document.getElementById('v-count-label').textContent = appState.videos.length;
+      list.innerHTML = '';
+
+      appState.videos.forEach(v => {
+        const card = document.createElement('div');
+        card.className = 'item-card';
+        card.innerHTML = `
+          <div style="display:flex; align-items:center; gap:14px;">
+            <img src="${escapeHtml(withCacheVersion('https://img.youtube.com/vi/' + encodeURIComponent(v.youtubeId) + '/default.jpg'))}" alt="Video preview" style="width:90px; height:68px; border-radius:8px; object-fit:cover;" />
+            <div class="item-info">
+              <h4>${escapeHtml(v.title)}</h4>
+              <p>ID: ${v.youtubeId} &bull; Duration: ${v.durationSec > 0 ? v.durationSec + ' seconds' : 'Full Video'}</p>
+            </div>
+          </div>
+          <button class="btn-danger" onclick="deleteVideo('${v.id}')">Remove</button>
+        `;
+        card.querySelector('img').onerror = event => showImageFallback(event.currentTarget, 'Video preview unavailable');
+        list.appendChild(card);
+      });
+    }
+
+    function populateSettingsForm() {
+      document.getElementById('set-card-style').value = appState.settings.cardStyle || 'image-and-text';
+      document.getElementById('set-reward-mode').value = appState.settings.rewardMode;
+      document.getElementById('set-duration-mode').value = appState.settings.durationOverride;
+      document.getElementById('set-dwell-ms').value = String(appState.settings.dwellMs);
+      document.getElementById('set-tts').value = appState.settings.ttsMode;
+      document.getElementById('set-order').value = appState.settings.orderMode;
+      document.getElementById('set-show-download').value = String(appState.settings.showDownloadButton !== false);
+    }
+
+    function saveSettings() {
+      appState.settings.cardStyle = document.getElementById('set-card-style').value;
+      appState.settings.rewardMode = document.getElementById('set-reward-mode').value;
+      appState.settings.durationOverride = document.getElementById('set-duration-mode').value;
+      appState.settings.dwellMs = Number(document.getElementById('set-dwell-ms').value);
+      appState.settings.ttsMode = document.getElementById('set-tts').value;
+      appState.settings.orderMode = document.getElementById('set-order').value;
+      appState.settings.showDownloadButton = document.getElementById('set-show-download').value === 'true';
+      persistState();
+      alert('Settings saved!');
+    }
+
+    function exportData() {
+      const blob = new Blob([JSON.stringify(appState, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'GazeNLearn-TD13-Backup.json';
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const imported = JSON.parse(e.target.result);
+          if (!Array.isArray(imported.questions) || !Array.isArray(imported.videos)) {
+            throw new Error('Invalid backup file format.');
+          }
+          appState = {
+            settings: { ...DEFAULT_STATE.settings, ...(imported.settings || {}) },
+            videos: imported.videos,
+            questions: imported.questions.map(q => ({
+              ...q,
+              imageUrl: q.imageUrl || '',
+              choices: (q.choices || []).map(normalizeChoice)
+            }))
+          };
+          persistState();
+          openCaregiver();
+          alert('Backup restored successfully!');
+        } catch (err) {
+          alert('Could not import file: ' + err.message);
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetToDefaults() {
+      if (!confirm('Reset all questions, videos, and settings back to defaults?')) return;
+      appState = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      persistState();
+      openCaregiver();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // Initialize on load
+    buildQuestionOrder();
+    renderQuizStage();
+
+    // Attach dwell to static gaze buttons
+    attachGazeDwell(document.getElementById('btn-speak-question'), null, speakCurrentQuestion);
+    attachGazeDwell(document.getElementById('btn-skip-video'), 'Next question', finishVideoReward);
+  </script>
+</body>
+</html>
